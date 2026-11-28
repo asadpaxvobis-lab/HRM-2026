@@ -4,7 +4,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import { Loader2 } from 'lucide-react'
 
 export function ProtectedRoute({ children, perm }: { children: ReactNode; perm?: string }) {
-  const { session, loading, hasPermission } = useAuth()
+  const { session, loading, mfaPending, hasPermission } = useAuth()
   const location = useLocation()
 
   if (loading) {
@@ -16,6 +16,10 @@ export function ProtectedRoute({ children, perm }: { children: ReactNode; perm?:
   }
 
   if (!session) {
+    return <Navigate to="/login" state={{ from: location }} replace />
+  }
+
+  if (mfaPending) {
     return <Navigate to="/login" state={{ from: location }} replace />
   }
 

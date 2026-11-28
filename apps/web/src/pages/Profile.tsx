@@ -12,6 +12,7 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { avatarColorFor, initialsFromName } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
+import { TwoFactorCard } from '@/components/TwoFactorCard'
 
 export function ProfilePage() {
   const { appUser, roles, permissions, refreshProfile } = useAuth()
@@ -152,6 +153,8 @@ export function ProfilePage() {
           </form>
         </CardContent>
       </Card>
+
+      <TwoFactorCard />
 
       <Card>
         <CardHeader>

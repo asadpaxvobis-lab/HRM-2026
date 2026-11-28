@@ -19,6 +19,8 @@ type AuthContextValue = {
   roles: string[]
   permissions: Set<string>
   loading: boolean
+  mfaPending: boolean
+  verifyMfa: (code: string) => Promise<{ error: string | null }>
   signIn: (email: string, password: string) => Promise<{ error: string | null }>
   signOut: () => Promise<void>
   refreshProfile: () => Promise<void>
@@ -34,6 +36,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [roles, setRoles] = useState<string[]>([])
   const [permissions, setPermissions] = useState<Set<string>>(new Set())
   const [loading, setLoading] = useState(true)
+  const [mfaPending, setMfaPending] = useState(false)
+
+  async function checkAal() {
+    const { data } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
+    setMfaPending(!!data && data.nextLevel === 'aal2' && data.currentLevel !== 'aal2')
+  }
 
   async function loadProfile(userId: string) {
     // Load mirror row from public.users
@@ -102,7 +110,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession(session)
       setAuthUser(session?.user ?? null)
       if (session?.user) {
-        loadProfile(session.user.id).finally(() => mounted && setLoading(false))
+        Promise.all([loadProfile(session.user.id), checkAal()]).finally(() => mounted && setLoading(false))
       } else {
         setLoading(false)
       }
@@ -114,7 +122,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setAuthUser(newSession?.user ?? null)
       if (newSession?.user) {
         void loadProfile(newSession.user.id)
+        void checkAal()
       } else {
+        setMfaPending(false)
         setAppUser(null)
         setRoles([])
         setPermissions(new Set())
@@ -130,6 +140,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signIn: AuthContextValue['signIn'] = async (email, password) => {
     const { error } = await supabase.auth.signInWithPassword({ email, password })
     if (error) return { error: error.message }
+    return { error: null }
+  }
+
+  const verifyMfa: AuthContextValue['verifyMfa'] = async (code) => {
+    const { data: factors, error: fe } = await supabase.auth.mfa.listFactors()
+    if (fe) return { error: fe.message }
+    const factor = factors?.totp?.[0]
+    if (!factor) return { error: 'No authenticator is set up for this account' }
+    const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId: factor.id, code })
+    if (error) return { error: error.message }
+    setMfaPending(false)
     return { error: null }
   }
 
@@ -152,6 +173,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         roles,
         permissions,
         loading,
+        mfaPending,
+        verifyMfa,
         signIn,
         signOut,
         refreshProfile,

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { Eye, EyeOff, Loader2 } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
@@ -12,7 +12,8 @@ export function LoginPage() {
   const [password, setPassword] = useState('')
   const [showPwd, setShowPwd] = useState(false)
   const [busy, setBusy] = useState(false)
-  const { signIn } = useAuth()
+  const { signIn, mfaPending, verifyMfa, signOut, session } = useAuth()
+  const [code, setCode] = useState('')
   const navigate = useNavigate()
   const location = useLocation()
   const from = (location.state as any)?.from?.pathname || '/'
@@ -26,8 +27,27 @@ export function LoginPage() {
       toast.error('Sign-in failed', { description: error })
       return
     }
+    // If the account has an authenticator, mfaPending turns true and the code step shows.
+    // Otherwise the effect below sends the user into the app.
+  }
+
+  useEffect(() => {
+    if (session && !mfaPending) {
+      navigate(from, { replace: true })
+    }
+  }, [session, mfaPending])
+
+  const submitCode = async (value: string) => {
+    if (value.length !== 6 || busy) return
+    setBusy(true)
+    const { error } = await verifyMfa(value)
+    setBusy(false)
+    if (error) {
+      setCode('')
+      toast.error('Code not accepted', { description: error })
+      return
+    }
     toast.success('Welcome back')
-    navigate(from, { replace: true })
   }
 
   return (
@@ -45,6 +65,38 @@ export function LoginPage() {
             </p>
           </div>
 
+          {mfaPending ? (
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="otp">6-digit code</Label>
+                <Input
+                  id="otp"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  autoFocus
+                  value={code}
+                  onChange={(e) => {
+                    const v = e.target.value.replace(/\D/g, '').slice(0, 6)
+                    setCode(v)
+                    if (v.length === 6) void submitCode(v)
+                  }}
+                  placeholder="123456"
+                  className="tracking-[0.5em] text-center text-lg"
+                />
+                <p className="text-xs text-muted-foreground">
+                  Open Google Authenticator and enter the code shown for this account.
+                </p>
+              </div>
+              <Button className="w-full" size="lg" disabled={busy || code.length !== 6} onClick={() => submitCode(code)}>
+                {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                Verify
+              </Button>
+              <button type="button" className="text-sm text-muted-foreground hover:text-foreground" onClick={() => { setCode(''); void signOut() }}>
+                Use a different account
+              </button>
+            </div>
+          ) : (
           <form onSubmit={onSubmit} className="space-y-4" autoComplete="off">
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
@@ -86,6 +138,7 @@ export function LoginPage() {
               {busy ? 'Signing in…' : 'Sign in'}
             </Button>
           </form>
+          )}
         </div>
       </div>
 
