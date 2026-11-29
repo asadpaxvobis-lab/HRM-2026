@@ -15,6 +15,7 @@ import {
   Shield,
   type LucideIcon,
 } from 'lucide-react'
+import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/contexts/AuthContext'
 import { flatNavItems } from '@/lib/navConfig'
@@ -260,7 +261,8 @@ export function GlobalSearch() {
     )
   }
 
-  return (
+  // Render on <body>: the top bar uses backdrop-blur, which would otherwise clip a fixed popup to the bar's height.
+  return createPortal(
     <div
       className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-black/60 px-4 pb-10 pt-[12vh] backdrop-blur-sm"
       onMouseDown={(e) => {
@@ -334,6 +336,7 @@ export function GlobalSearch() {
           ↵ open &nbsp; ↑ ↓ ← → move &nbsp; Esc close
         </p>
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }
