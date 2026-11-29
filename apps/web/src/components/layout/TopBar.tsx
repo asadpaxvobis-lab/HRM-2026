@@ -1,4 +1,4 @@
-import { Moon, Sun, LogOut, KeyRound, UserRound, Monitor } from 'lucide-react'
+import { Moon, Sun, LogOut, KeyRound, UserRound, Monitor, Search, Plus } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
 import { useTheme } from '@/contexts/ThemeContext'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
@@ -11,12 +11,17 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import { quickAddActions } from '@/lib/navConfig'
 import { avatarColorFor, initialsFromName } from '@/lib/utils'
 import { GlobalSearch } from './GlobalSearch'
 
 export function TopBar() {
-  const { appUser, roles, signOut } = useAuth()
+  const { appUser, roles, signOut, hasPermission } = useAuth()
+  const availableActions = quickAddActions.filter((a) => !a.perm || hasPermission(a.perm))
+
+  // The page search opens on the "/" key; this button sends the same key for touch screens and mouse users.
+  const openSearch = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: '/', bubbles: true }))
   const { theme, setTheme, resolvedTheme } = useTheme()
   const navigate = useNavigate()
 
@@ -28,6 +33,9 @@ export function TopBar() {
   return (
     <header className="h-16 border-b bg-background/80 backdrop-blur sticky top-0 z-30 flex items-center justify-between px-6 gap-4">
       <div className="flex items-center gap-3">
+        <Link to="/" aria-label="Go to dashboard" className="shrink-0 hover:opacity-80 transition-opacity">
+          <img src="/logo.png" alt="Logo" className="h-9 w-auto object-contain" />
+        </Link>
         <h1 className="text-sm font-semibold tracking-tight">Welcome back</h1>
         {roles.length > 0 && (
           <span className="hidden sm:inline-flex items-center text-xs text-muted-foreground">
@@ -39,6 +47,32 @@ export function TopBar() {
       <GlobalSearch />
 
       <div className="flex items-center gap-2 shrink-0">
+        <Button variant="ghost" size="icon" aria-label="Search pages (press /)" title="Search pages (press /)" onClick={openSearch}>
+          <Search className="h-4 w-4" />
+        </Button>
+
+        {availableActions.length > 0 && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                className="flex items-center gap-1.5 rounded-full bg-orange-500 px-3.5 py-1.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-orange-600"
+              >
+                <Plus className="h-4 w-4" /> New
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56 max-h-[60vh] overflow-y-auto">
+              <DropdownMenuLabel className="text-xs">Quick create</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              {availableActions.map((a) => (
+                <DropdownMenuItem key={a.label} onClick={() => navigate(a.to)}>
+                  {a.label}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="icon" aria-label="Theme">
